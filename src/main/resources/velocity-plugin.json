@@ -1,0 +1,9 @@
+{
+  "id": "uuid-whitelist",
+  "name": "UUID whitelist",
+  "version": "${version}",
+  "description": "Lets in only the listed account UUIDs, fails closed",
+  "url": "https://github.com/andras-tim/velocity-uuid-whitelist",
+  "authors": ["andras-tim"],
+  "main": "hu.andrastim.velocity.whitelist.UuidWhitelistPlugin"
+}
