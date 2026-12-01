@@ -1,0 +1,61 @@
+name: Release
+
+# An annotated, signed v<semver> tag makes a GitHub release with its message as the notes
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Version from the tag
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          echo "$version" | grep -q -E '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "not a v<semver> tag: $GITHUB_REF_NAME" >&2; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      # a release is built from scratch, never from a cache another run wrote
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
+
+      - run: ./gradlew --no-build-cache -Pversion="$VERSION" build
+
+      - name: Smoke test in a real Velocity
+        run: scripts/smoke-test.sh "build/libs/velocity-uuid-whitelist-$VERSION.jar"
+
+      - name: Checksum
+        working-directory: build/libs
+        run: sha256sum "velocity-uuid-whitelist-$VERSION.jar" > "velocity-uuid-whitelist-$VERSION.jar.sha256"
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: build/libs/velocity-uuid-whitelist-${{ env.VERSION }}.jar
+
+      # the tag's annotation is the changelog; checkout fetches the tag only as a lightweight ref
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          git tag -l --format='%(contents:body)' "$GITHUB_REF_NAME" > notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md \
+            "build/libs/velocity-uuid-whitelist-$VERSION.jar" "build/libs/velocity-uuid-whitelist-$VERSION.jar.sha256"

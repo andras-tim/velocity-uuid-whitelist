@@ -1,0 +1,23 @@
+version: 2
+updates:
+  # libraries, Gradle plugins and the Gradle wrapper
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      build-tools:
+        patterns:
+          - '*'
+        exclude-patterns:
+          - 'com.velocitypowered:*'
+
+  # the actions stay pinned to a commit, Dependabot moves the pin and its version comment
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - '*'
