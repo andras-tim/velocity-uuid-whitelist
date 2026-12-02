@@ -24,40 +24,25 @@ Public repo, MIT; the README is the user documentation.
 
 ## Running
 
-All local runs are free to do: `./gradlew build` (needs JDK 25) or `scripts/gradle-docker.sh build` (no local JDK),
-`./gradlew spotlessApply`, `scripts/smoke-test.sh build/libs/<jar>`.
+`./gradlew build` (needs JDK 25) or `scripts/gradle-docker.sh build` (no local JDK), `./gradlew spotlessApply`,
+`scripts/smoke-test.sh build/libs/<jar>`.
 
-A release only when the user asks, at the end of a round, and only after the e2e test below passed with the jar of
-the commit to tag: an annotated, signed `v<semver>` tag whose message is a bullet changelog, pushed to GitHub; the
-Release workflow builds, tests, attests and publishes it. Pushing needs the user's go.
+A release is an annotated, signed `v<semver>` tag whose message is a bullet changelog, made only after the e2e test
+below passed with the jar of the commit to tag; the Release workflow builds, tests, attests and publishes it.
 
-## E2E test with a real client (agentic)
+## E2E test with a real client
 
-Unit tests and the smoke test never log in. Before a release, and after any change to the decision path, an agent
-runs the login cases against a real Velocity with a real Minecraft client and account.
+Unit tests and the smoke test never log in. Before a release, and after any change to the decision path, the login
+cases run against a real Velocity with a real Minecraft client and account:
 
-**Setup** (the user provides the client side; ask when something is missing):
-
-- A Velocity in Docker (e.g. `itzg/mc-proxy`, `TYPE=VELOCITY`, the version of `gradle/libs.versions.toml`) with
+- A Velocity (e.g. `itzg/mc-proxy`, `TYPE=VELOCITY`, the version of `gradle/libs.versions.toml`) with
   `online-mode = true` and the jar under test in `plugins/`, in front of a backend that accepts only the proxy (modern
-  forwarding). Publish only the proxy's port, on `127.0.0.1`.
-- [Prism Launcher](https://prismlauncher.org/) with an instance for the backend's Minecraft version and a Microsoft
-  account the user logged in. The agent never logs in or touches the account.
-- The run directory's `plugins/uuid-whitelist/players.txt` is edited directly between the cases: the plugin reads it
-  at every login, no restart needed.
-
-**One case:**
-
-1. Make sure no game of the test instance runs (Prism starts no second game for an instance and gives no error).
-2. Note the proxy log's line count, then launch straight into the server, in the background:
-   `flatpak run org.prismlauncher.PrismLauncher -l <instance> -s <host:port>` (or the `prismlauncher` binary).
-3. Wait (up to ~3 minutes, the client loads first) for the proxy log's verdict on the player:
-   `[uuid-whitelist]: Denied at login: ...` and `has disconnected: You are not on the player list of this server.`,
-   or `[server connection] <name> -> <server> has connected`, and the backend's `joined the game`.
-4. Close the game: find the client's Java process by the instance path in its command line, `kill` it, and
-   `kill -9` it when still alive after 20 s; a client in a world can hang in its shutdown. Close nothing else.
-
-**Cases** (the account's UUID: the proxy logs it with the first denial, no lookup needed):
+  forwarding).
+- A Minecraft client logged in with a real account, joining the proxy once per case.
+- `plugins/uuid-whitelist/players.txt` of the run directory is edited between the cases: the plugin reads it at every
+  login, no restart needed. The account's UUID is in the proxy log with the first denial.
+- The verdict is in the proxy log: `[uuid-whitelist]: Denied at login: ...` and `has disconnected: You are not on the
+  player list of this server.`, or `[server connection] <name> -> <server> has connected` and the backend's join.
 
 | # | `players.txt` | expected |
 |---|---|---|
@@ -69,18 +54,9 @@ runs the login cases against a real Velocity with a real Minecraft client and ac
 
 Plus, without the client: an offline-mode login (e.g. `minecraft-protocol` in a `node` container) is kicked by
 Velocity before the plugin ("You are not logged into your Minecraft account."), and a status ping returns no player
-list. Report the cases as a table with the proxy log line of each.
+list.
 
 ## Commit conventions
 
 See the `commit-messages` skill: `<area>: Subject`, brief bullet-list bodies, referencing the patch a fix regresses.
 No `Co-Authored-By` or similar trailers.
-
-## Docs
-
-A README states what is, this file and the skills state what to do. Plans (what will or might happen, with the
-reasoning) live in `.claude/plans/YYYY-MM-DD-title.md` and stay after they are applied.
-
-Knowledge about working in this repo (a correction, a "remember" / "emlékezz", a rule for runs, commits or docs) goes
-into this file or the repo's `.claude/skills/` in the same turn, never into Claude's private memory: memory is not
-versioned, and other sessions and agents do not see it.
