@@ -27,9 +27,49 @@ Public repo, MIT; the README is the user documentation.
 All local runs are free to do: `./gradlew build` (needs JDK 25) or `scripts/gradle-docker.sh build` (no local JDK),
 `./gradlew spotlessApply`, `scripts/smoke-test.sh build/libs/<jar>`.
 
-A release only when the user asks, at the end of a round: an annotated, signed `v<semver>` tag whose message is a
-bullet changelog, pushed to GitHub; the Release workflow builds, tests, attests and publishes it. Pushing needs the
-user's go.
+A release only when the user asks, at the end of a round, and only after the e2e test below passed with the jar of
+the commit to tag: an annotated, signed `v<semver>` tag whose message is a bullet changelog, pushed to GitHub; the
+Release workflow builds, tests, attests and publishes it. Pushing needs the user's go.
+
+## E2E test with a real client (agentic)
+
+Unit tests and the smoke test never log in. Before a release, and after any change to the decision path, an agent
+runs the login cases against a real Velocity with a real Minecraft client and account.
+
+**Setup** (the user provides the client side; ask when something is missing):
+
+- A Velocity in Docker (e.g. `itzg/mc-proxy`, `TYPE=VELOCITY`, the version of `gradle/libs.versions.toml`) with
+  `online-mode = true` and the jar under test in `plugins/`, in front of a backend that accepts only the proxy (modern
+  forwarding). Publish only the proxy's port, on `127.0.0.1`.
+- [Prism Launcher](https://prismlauncher.org/) with an instance for the backend's Minecraft version and a Microsoft
+  account the user logged in. The agent never logs in or touches the account.
+- The run directory's `plugins/uuid-whitelist/players.txt` is edited directly between the cases: the plugin reads it
+  at every login, no restart needed.
+
+**One case:**
+
+1. Make sure no game of the test instance runs (Prism starts no second game for an instance and gives no error).
+2. Note the proxy log's line count, then launch straight into the server, in the background:
+   `flatpak run org.prismlauncher.PrismLauncher -l <instance> -s <host:port>` (or the `prismlauncher` binary).
+3. Wait (up to ~3 minutes, the client loads first) for the proxy log's verdict on the player:
+   `[uuid-whitelist]: Denied at login: ...` and `has disconnected: You are not on the player list of this server.`,
+   or `[server connection] <name> -> <server> has connected`, and the backend's `joined the game`.
+4. Close the game: find the client's Java process by the instance path in its command line, `kill` it, and
+   `kill -9` it when still alive after 20 s; a client in a world can hang in its shutdown. Close nothing else.
+
+**Cases** (the account's UUID: the proxy logs it with the first denial, no lookup needed):
+
+| # | `players.txt` | expected |
+|---|---|---|
+| E1 | missing | denied, "the player list is not usable: NoSuchFileException" |
+| E2 | the account's UUID plus a line that is not a UUID | denied, "line 2: not a dashed lowercase UUID" |
+| E3 | only a comment | denied, "no UUID listed" |
+| E4 | only another UUID | denied, "is not listed" |
+| E5 | the account's UUID | joins the backend |
+
+Plus, without the client: an offline-mode login (e.g. `minecraft-protocol` in a `node` container) is kicked by
+Velocity before the plugin ("You are not logged into your Minecraft account."), and a status ping returns no player
+list. Report the cases as a table with the proxy log line of each.
 
 ## Commit conventions
 

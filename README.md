@@ -35,7 +35,7 @@ claim it.
 
 1. Download `velocity-uuid-whitelist-<version>.jar` from the [releases](../../releases) and check it:
    `sha256sum -c velocity-uuid-whitelist-<version>.jar.sha256`, or the build provenance:
-   `gh attestation verify velocity-uuid-whitelist-<version>.jar -R andras-tim/velocity-uuid-whitelist`.
+   `gh attestation verify velocity-uuid-whitelist-<version>.jar -R andras-tim/velocity-uuid-whitelist` (gh 2.49+).
 2. Put it into Velocity's `plugins/` directory.
 3. Write `plugins/uuid-whitelist/players.txt`. Until it exists, everyone is denied.
 
